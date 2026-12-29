@@ -4,6 +4,10 @@ ReichOS 0.1 "Genesis" is an Arch-based, AI-native Linux distribution. It reuses
 the Arch package format, Arch repositories and `pacman`, while adding its own
 package manager, desktop defaults, installer and system bridge for OpenCode.
 
+No Python is shipped: every system-facing component is compiled from Rust
+(CLIs and daemons via `rust/`) or C (GTK 3 front-ends in `c/`). Python is used
+only by build/verification helper scripts and tests in the source tree.
+
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │                        User / OpenCode TUI                          │
@@ -31,7 +35,7 @@ package manager, desktop defaults, installer and system bridge for OpenCode.
 
 ### rpkg — own package manager, pacman compatible
 
-`rpkg` is a Python implementation of a pacman-style package manager using the
+`rpkg` is a Rust implementation of a pacman-style package manager using the
 same on-disk package format (`.pkg.tar.zst`, `.PKGINFO`, `.INSTALL`) and
 repository database format (`repo.db` / `repo.db.tar.gz` with `desc` entries).
 It supports synchronising databases, resolving dependencies and virtual
@@ -50,13 +54,13 @@ See [package-manager.md](package-manager.md).
 
 ### OpenCode system bridge
 
-- `reichos-agentd` runs as root under systemd, listening on
+- `reichos-agentd` (Rust) runs as root under systemd, listening on
   `/run/reichos/agent.sock` (0660, group `reichos-agent`). Peers are
   authenticated with `SO_PEERCRED`; root and members of `wheel` or
   `reichos-agent` are accepted (configurable).
-- `reichosctl` is the human CLI for the same socket.
-- `reichos-mcp` is a stdio MCP server exposing 31 tools to OpenCode. OpenCode
-  loads it from `/etc/opencode/opencode.json` for every user.
+- `reichosctl` (Rust) is the human CLI for the same socket.
+- `reichos-mcp` (Rust) is a stdio MCP server exposing 31 tools to OpenCode.
+  OpenCode loads it from `/etc/opencode/opencode.json` for every user.
 
 See [opencode.md](opencode.md) for the tool list and security model.
 
@@ -66,19 +70,25 @@ XFCE 4 with LightDM autologin on the live image. The Athena **Sweet** design is
 preinstalled: GTK `Sweet-Dark-v40`, icons `candy-icons`, cursors
 `oreo_spark_purple_cursors`, xfwm4 `Everblush-xfwm`, wallpaper
 `/usr/share/backgrounds/athena/neon-circle.png`. The **Reich Theme Manager**
-(fork of the user's Athena Theme Manager, renamed and shipped as
-`reich-theme-manager`) switches between all eight Athena designs from the
-`[athena]` repository. The `[athena]` repository is configured in both pacman
-and rpkg.
+(renamed from Athena Theme Manager and shipped as `reich-theme-manager`,
+with a Rust `reich-theme` backend and a C GTK 3 GUI) switches between all
+eight Athena designs from the `[athena]` repository. The `[athena]` repository
+is configured in both pacman and rpkg. The live ISO runs
+`reichos-live-setup.service` early in boot to restore pre-seeded pacman sync
+databases so the theme manager lists and installs designs immediately.
 
 ### Installer
 
 `reichos-installer` replaces Calamares for 0.1. It is our own installer with a
-Python backend, a GTK 3 wizard (`--gui`) and a non-interactive CLI. It performs
-guided erase-disk partitioning (GPT; UEFI ESP or BIOS boot partition + ext4),
-unpacks the live squashfs, creates the user, configures locale/timezone/keymap,
-optionally installs another desktop environment and display manager, installs
-GRUB for UEFI/BIOS, writes `/etc/fstab` and scrubs live-only artifacts.
+Rust backend/CLI (`rust/src/installer/`) and a C GTK 3 wizard
+(`c/installer_gui.c`). It performs guided erase-disk partitioning (GPT; UEFI ESP
+or BIOS boot partition + ext4) **or manual partitioning through a built-in
+partition manager** (new GPT table, add/delete partitions, roles EFI/root/home/
+swap/BIOS-boot, format toggles), unpacks the live squashfs, creates the user,
+configures locale/timezone/keymap, optionally installs another desktop
+environment and display manager, installs the kernel + initramfs, installs
+**GRUB (BIOS + UEFI) or rEFInd (UEFI)** as selected, writes `/etc/fstab` and
+scrubs live-only artifacts.
 
 See [installer.md](installer.md).
 
@@ -86,18 +96,23 @@ See [installer.md](installer.md).
 
 | Path | Purpose |
 | --- | --- |
-| `src/rpkg/` | package manager modules |
-| `src/reichos_agent/` | daemon, CLI, MCP server |
-| `src/reichos_installer/` | backend, CLI and GUI |
+| `rust/src/rpkg/` | package manager (Rust) |
+| `rust/src/agent/` | daemon, CLI, MCP server (Rust) |
+| `rust/src/installer/` | installer backend and CLI (Rust) |
+| `rust/src/theme/` | theme manager backend/CLI (Rust) |
+| `c/installer_gui.c` | GTK 3 installer wizard + partition manager (C) |
+| `c/theme_gui.c` | GTK 3 Reich Theme Manager GUI (C) |
+| `scripts/build-system.sh` | builds all Rust + C system binaries into `build/bin` |
 | `packages/*/PKGBUILD` | first-party packages (built with makepkg) |
-| `packages/reich-theme-manager/upstream/` | vendored renamed theme manager source |
+| `packages/reich-theme-manager/upstream/share/` | previews, Everblush-xfwm theme and desktop file (data only; no Python installed) |
 | `profile/` | archiso profile + airootfs overlay |
 | `scripts/build-packages.sh` | builds packages into `build/pkgs` |
 | `scripts/build-aur-deps.sh` | builds Sweet icon AUR dependencies |
 | `scripts/build-repo.sh` | copies packages to `repo/x86_64` + `rpkg repo-add` |
 | `scripts/build-iso.sh` | stages live overlay, seeds pacman sync DBs, runs mkarchiso |
 | `scripts/test-vm.py` | headless QEMU live/installed boot + installer tests |
-| `scripts/test.sh` | unit/integration tests (no root) |
+| `scripts/test.sh` | builds system binaries, then unit/integration tests (no root) |
+| `scripts/test-opencode.sh` | real OpenCode -> MCP bridge integration test |
 | `scripts/test-network.sh` | real Arch + Athena repository checks |
 
 ### Packages shipped in `[reichos]`
@@ -120,6 +135,6 @@ databases, and helper scripts (`reichos-opencode`, `reichos-theme-default`,
 
 ### Release artifacts
 
-- `iso/reichos-0.1.0-x86_64.iso` + `iso/SHA256SUMS`
+- `iso/reichos-0.1.1-x86_64.iso` + `iso/SHA256SUMS`
 - `repo/x86_64/reichos.db` and packages
 - `build/pkgs/*.pkg.tar.zst`

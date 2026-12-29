@@ -78,9 +78,9 @@ iproute2
 iputils
 polkit
 polkit-gnome
-python
-python-gobject
 gtk3
+json-c
+refind
 
 # Athena Sweet design (preinstalled) and its dependencies
 athena-sweetdark-design

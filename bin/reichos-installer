@@ -1,22 +1,5 @@
-#!/usr/bin/env python3
-"""Launcher for reichos-installer."""
-
-from pathlib import Path
-import sys
-
-
-def _bootstrap() -> None:
-    here = Path(__file__).resolve().parent
-    for candidate in (here.parent / "src", Path("/usr/lib/reichos"), Path("/usr/local/lib/reichos")):
-        if (candidate / "reichos_installer" / "__init__.py").is_file():
-            sys.path.insert(0, str(candidate))
-            return
-    raise SystemExit("reichos-installer: cannot locate the reichos_installer package")
-
-
-_bootstrap()
-
-from reichos_installer.cli import main  # noqa: E402
-
-if __name__ == "__main__":
-    sys.exit(main())
+#!/bin/sh
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+if [ -x "$ROOT/build/bin/reichos-installer" ]; then exec "$ROOT/build/bin/reichos-installer" "$@"; fi
+if [ -x "$ROOT/rust/target/release/reichos-installer" ]; then exec "$ROOT/rust/target/release/reichos-installer" "$@"; fi
+exec /usr/bin/reichos-installer "$@"

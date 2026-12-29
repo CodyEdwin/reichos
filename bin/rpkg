@@ -1,27 +1,10 @@
-#!/usr/bin/env python3
-"""Launcher for rpkg (works from a source checkout or an installed tree)."""
-
-from pathlib import Path
-import sys
-
-
-def _bootstrap() -> None:
-    here = Path(__file__).resolve().parent
-    candidates = [
-        here.parent / "src",  # source checkout: <repo>/bin/../src
-        Path("/usr/lib/reichos"),  # installed: /usr/bin -> /usr/lib/reichos
-        Path("/usr/local/lib/reichos"),
-    ]
-    for candidate in candidates:
-        if (candidate / "rpkg" / "__init__.py").is_file():
-            sys.path.insert(0, str(candidate))
-            return
-    raise SystemExit("rpkg: cannot locate the rpkg package")
-
-
-_bootstrap()
-
-from rpkg.cli import main  # noqa: E402
-
-if __name__ == "__main__":
-    sys.exit(main())
+#!/bin/sh
+# Development launcher: runs the compiled Rust rpkg from build/bin (or system).
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+if [ -x "$ROOT/build/bin/rpkg" ]; then
+    exec "$ROOT/build/bin/rpkg" "$@"
+fi
+if [ -x "$ROOT/rust/target/release/rpkg" ]; then
+    exec "$ROOT/rust/target/release/rpkg" "$@"
+fi
+exec /usr/bin/rpkg "$@"

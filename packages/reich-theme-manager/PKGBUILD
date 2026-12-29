@@ -1,19 +1,36 @@
 # Maintainer: ReichOS contributors
 _pkgdir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_repo="$(cd "$_pkgdir/../.." && pwd)"
 pkgname=reich-theme-manager
-pkgver=0.1.0
+pkgver=$(<"$_repo/VERSION")
 pkgrel=1
-pkgdesc="Reich Theme Manager - install and apply Athena designs on XFCE 4 (fork of Athena Theme Manager)"
-arch=('any')
-license=('GPL-3.0-or-later')
-depends=('python' 'python-gobject' 'gtk3' 'pacman' 'sudo' 'curl' 'git')
+pkgdesc="Reich Theme Manager - install and apply Athena designs on XFCE 4 (Rust backend + C GTK 3 GUI)"
+arch=('x86_64')
+license=('GPL-3.0-or-later' 'MIT')
+depends=('glibc' 'gtk3' 'json-c' 'pacman' 'sudo' 'curl' 'git')
 optdepends=('base-devel: build AUR dependencies for designs that need them'
             'paru: optional AUR helper'
             'yay: optional AUR helper')
+makedepends=('cargo' 'rust' 'gcc' 'pkgconf')
 options=('!strip')
 
+build() {
+  export PATH="$HOME/.cargo/bin:$PATH"
+  cargo build --release --offline --manifest-path "$_repo/rust/Cargo.toml" --bin reich-theme
+  gcc -O2 -Wall $(pkg-config --cflags gtk+-3.0 json-c) "$_repo/c/theme_gui.c" \
+    -o "$srcdir/reich-theme-manager" $(pkg-config --libs gtk+-3.0 json-c)
+}
+
 package() {
-  cd "$_pkgdir/upstream"
-  make install DESTDIR="$pkgdir" PREFIX=/usr
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm755 "$_repo/rust/target/release/reich-theme" "$pkgdir/usr/bin/reich-theme"
+  install -Dm755 "$srcdir/reich-theme-manager" "$pkgdir/usr/bin/reich-theme-manager"
+  install -Dm755 "$_pkgdir/reich-theme-switcher" "$pkgdir/usr/bin/reich-theme-switcher"
+  # Data files (previews, bundled Everblush xfwm4 theme, desktop entry) from the
+  # renamed Reich Theme Manager project. No Python code is installed.
+  install -d "$pkgdir/usr/share/reich-theme-manager"
+  cp -a "$_pkgdir/upstream/share/previews" "$pkgdir/usr/share/reich-theme-manager/previews"
+  install -d "$pkgdir/usr/share/themes"
+  cp -a "$_pkgdir/upstream/share/themes/Everblush-xfwm" "$pkgdir/usr/share/themes/Everblush-xfwm"
+  install -Dm644 "$_pkgdir/upstream/share/reich-theme-manager.desktop" "$pkgdir/usr/share/applications/reich-theme-manager.desktop"
+  install -Dm644 "$_pkgdir/upstream/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

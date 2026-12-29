@@ -1,0 +1,10 @@
+#!/bin/sh
+# Drop-in replacement for Athena's theme-switcher.
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+THEME="$ROOT/build/bin/reich-theme"
+[ -x "$THEME" ] || THEME=/usr/bin/reich-theme
+case "${1:-}" in
+  -a|--auto) exec "$THEME" apply --auto ;;
+  "") echo "usage: reich-theme-switcher <design> | -a | --auto" >&2; exit 2 ;;
+  *) exec "$THEME" use "$@" ;;
+esac

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034
-# ReichOS archiso profile definition (0.1.0 "Genesis")
+# ReichOS archiso profile definition (0.1.1 "Genesis")
 
 iso_name="reichos"
 iso_label="REICHOS_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 iso_publisher="ReichOS <https://github.com/CodyEdwin/reichos>"
 iso_application="ReichOS 0.1 \"Genesis\" Live Desktop"
-iso_version="0.1.0"
+iso_version="$(<"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../VERSION")"
 install_dir="arch"
 bootmodes=('bios.syslinux' 'uefi.systemd-boot')
 pacman_conf="pacman.conf"

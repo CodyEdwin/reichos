@@ -14,9 +14,42 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "src"))
 
-from reichos_agent.protocol import AgentError, request  # noqa: E402
+
+class AgentError(RuntimeError):
+    def __init__(self, message: str, code: str = "error"):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def request(action: str, params: dict | None = None, *, socket_path: str | None = None, timeout: float = 10.0):
+    import socket as _socket
+    path = socket_path or os.environ.get("REICHOS_AGENT_SOCKET", "/run/reichos/agent.sock")
+    if not Path(path).exists():
+        raise AgentError(f"agent socket not found at {path}; is reichos-agentd running?", "unavailable")
+    s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
+    s.settimeout(timeout)
+    try:
+        s.connect(path)
+        s.sendall((json.dumps({"action": action, "params": params or {}}) + "\n").encode())
+        data = b""
+        while not data.endswith(b"\n"):
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+    except OSError as exc:
+        raise AgentError(f"cannot talk to reichos-agentd: {exc}", "unavailable") from exc
+    finally:
+        s.close()
+    if not data.strip():
+        raise AgentError("empty response from reichos-agentd", "unavailable")
+    reply = json.loads(data.decode())
+    if not reply.get("ok"):
+        err = reply.get("error") or {}
+        raise AgentError(str(err.get("message", "request failed")), str(err.get("code", "error")))
+    return reply.get("result")
 
 
 class AgentTestBase(unittest.TestCase):
@@ -64,7 +97,7 @@ class AgentTestBase(unittest.TestCase):
 
     def _start_daemon(self):
         proc = subprocess.Popen(
-            [sys.executable, str(ROOT / "bin" / "reichos-agentd"), "--config", str(self.cfg_path)],
+            [str(ROOT / "bin" / "reichos-agentd"), "--config", str(self.cfg_path)],
             env=self.env,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -262,7 +295,7 @@ class AgentAuthDeniedTests(AgentTestBase):
 class AgentCliAndMcpTests(AgentTestBase):
     def run_cli(self, *args: str, expect: int | None = 0):
         proc = subprocess.run(
-            [sys.executable, str(ROOT / "bin" / "reichosctl"), "--socket", str(self.sock), *args],
+            [str(ROOT / "bin" / "reichosctl"), "--socket", str(self.sock), *args],
             capture_output=True, text=True, env=self.env,
         )
         if expect is not None:
@@ -307,7 +340,7 @@ class AgentCliAndMcpTests(AgentTestBase):
         ]
         payload = "".join(json.dumps(m) + "\n" for m in messages)
         proc = subprocess.run(
-            [sys.executable, str(ROOT / "bin" / "reichos-mcp")],
+            [str(ROOT / "bin" / "reichos-mcp")],
             input=payload, capture_output=True, text=True, env=self.env, timeout=30,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)

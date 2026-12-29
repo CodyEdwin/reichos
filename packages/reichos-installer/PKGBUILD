@@ -4,17 +4,25 @@ _repo="$(cd "$_pkgdir/../.." && pwd)"
 pkgname=reichos-installer
 pkgver=$(<"$_repo/VERSION")
 pkgrel=1
-pkgdesc="ReichOS installer - GTK 3 wizard and non-interactive CLI with desktop/display-manager selection"
-arch=('any')
+pkgdesc="ReichOS installer (Rust backend/CLI + C GTK 3 wizard) with partition manager, desktop/DM and bootloader selection"
+arch=('x86_64')
 license=('MIT')
-depends=('python' 'python-gobject' 'gtk3' 'pacman' 'squashfs-tools' 'util-linux' 'coreutils'
-         'e2fsprogs' 'dosfstools' 'mtools' 'grub' 'efibootmgr' 'arch-install-scripts')
+depends=('glibc' 'gtk3' 'json-c' 'pacman' 'squashfs-tools' 'util-linux' 'coreutils'
+         'e2fsprogs' 'dosfstools' 'mtools' 'grub' 'efibootmgr' 'refind' 'arch-install-scripts')
+makedepends=('cargo' 'rust' 'gcc' 'pkgconf')
 options=('!strip')
 
+build() {
+  export PATH="$HOME/.cargo/bin:$PATH"
+  cargo build --release --offline --manifest-path "$_repo/rust/Cargo.toml" --bin reichos-installer
+  gcc -O2 -Wall -Wno-deprecated-declarations -Wno-format-truncation \
+    $(pkg-config --cflags gtk+-3.0 json-c) "$_repo/c/installer_gui.c" \
+    -o "$srcdir/reichos-installer-gui" $(pkg-config --libs gtk+-3.0 json-c)
+}
+
 package() {
-  install -d "$pkgdir/usr/lib/reichos/reichos_installer"
-  install -m644 "$_repo"/src/reichos_installer/*.py "$pkgdir/usr/lib/reichos/reichos_installer/"
-  install -Dm755 "$_repo/bin/reichos-installer" "$pkgdir/usr/bin/reichos-installer"
+  install -Dm755 "$_repo/rust/target/release/reichos-installer" "$pkgdir/usr/bin/reichos-installer"
+  install -Dm755 "$srcdir/reichos-installer-gui" "$pkgdir/usr/bin/reichos-installer-gui"
   install -Dm755 "$_repo/bin/reichos-installer-launch" "$pkgdir/usr/bin/reichos-installer-launch"
   install -Dm644 "$_pkgdir/reichos-installer.desktop" "$pkgdir/usr/share/applications/reichos-installer.desktop"
   install -Dm644 "$_repo/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

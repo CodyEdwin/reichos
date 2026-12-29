@@ -86,7 +86,8 @@ SERVER="http://127.0.0.1:$PORT"
 echo "== opencode run (invoking reichos_system_info)"
 OUT="$("$OPENCODE_BIN" run --server "$SERVER" "Use the reichos_system_info tool and reply with only the hostname and agent_version." 2>&1)"
 echo "$OUT"
-echo "$OUT" | grep -q "0.1.0" || { echo "error: model did not report agent_version 0.1.0 from the MCP tool" >&2; exit 1; }
+VER="$(cat "$ROOT/VERSION")"
+echo "$OUT" | grep -q "$VER" || { echo "error: model did not report agent_version $VER from the MCP tool" >&2; exit 1; }
 
 echo "== opencode mcp list"
 LIST="$("$OPENCODE_BIN" mcp list --server "$SERVER" 2>&1)"
@@ -95,6 +96,6 @@ echo "$LIST" | grep -q "reichos" || { echo "error: reichos MCP server not listed
 echo "$LIST" | grep -qi "connected" || { echo "error: reichos MCP server not connected" >&2; exit 1; }
 
 echo "== audit trail"
-grep -q '"action": "system.info"' "$T/audit.log" || { echo "error: system.info not found in audit log" >&2; exit 1; }
+grep -Eq '"action": ?"system\.info"' "$T/audit.log" || { echo "error: system.info not found in audit log" >&2; exit 1; }
 tail -2 "$T/audit.log"
 echo "OpenCode MCP integration test passed"

@@ -88,6 +88,22 @@ class VM:
             "-serial", "chardev:ser",
             "-monitor", f"unix:{self.monitor_sock},server=on,wait=off",
         ]
+        uefi = getattr(self.args, "uefi", False) or bool(getattr(self.args, "uefi_vars", None))
+        if uefi:
+            qemu[1:1] = ["-machine", "q35"]
+            ovmf_code = "/usr/share/edk2/x64/OVMF_CODE.4m.fd"
+            ovmf_vars_src = "/usr/share/edk2/x64/OVMF_VARS.4m.fd"
+            vars_arg = getattr(self.args, "uefi_vars", None)
+            if vars_arg:
+                vars_path = Path(vars_arg)
+            else:
+                vars_path = self.outdir / "OVMF_VARS.fd"
+                if not vars_path.exists():
+                    shutil.copy2(ovmf_vars_src, vars_path)
+            qemu += [
+                "-drive", f"if=pflash,format=raw,readonly=on,file={ovmf_code}",
+                "-drive", f"if=pflash,format=raw,file={vars_path}",
+            ]
         if self.mode == "live":
             qemu += ["-boot", "d", "-cdrom", str(self.args.iso)]
             if self.args.install_disk:
@@ -297,8 +313,9 @@ def live_checks(vm: VM, report: dict) -> None:
     check("sweet-assets", "test -f /usr/share/backgrounds/athena/neon-circle.png && test -d /usr/share/themes/Sweet-Dark-v40 && test -d /usr/share/icons/candy-icons && echo assets-ok", must=["assets-ok"])
     check("theme-manager", env_cmd + "test -f /var/lib/pacman/sync/athena.db && echo athena-db-ok; reich-theme status; reich-theme list | grep -E 'sweet|temple'", must=["athena-db-ok", "Active Athena design: Sweet", "Sweet-Dark-v40", "sweet", "active"])
     check("packages", "pacman -Q athena-sweetdark-design reich-theme-manager reichos-installer reichos-agent rpkg opencode reichos-opencode-config | cut -d' ' -f1 | sort", must=["athena-sweetdark-design", "opencode", "reich-theme-manager", "reichos-installer", "reichos-agent", "rpkg", "reichos-opencode-config"])
+    check("no-python-live", "if command -v python3 >/dev/null 2>&1 || command -v python >/dev/null 2>&1; then echo python-present; exit 1; fi; pacman -Q python python-gobject 2>/dev/null && exit 1; ls -d /usr/lib/python* >/dev/null 2>&1 && exit 1; test -x /usr/bin/rpkg && test -x /usr/bin/reichos-agentd && test -x /usr/bin/reich-theme && test -x /usr/bin/reichos-installer && test -x /usr/bin/reichos-installer-gui && test -x /usr/bin/reich-theme-manager && echo no-python-ok", must=["no-python-ok"])
     check("open-theme-manager", "command -v reich-theme; command -v reich-theme-manager; ls /usr/share/applications/reich-theme-manager.desktop /usr/share/applications/reichos-installer.desktop /usr/share/applications/reichos-opencode.desktop", must=["/usr/bin/reich-theme", "/usr/bin/reich-theme-manager", "reich-theme-manager.desktop", "reichos-installer.desktop", "reichos-opencode.desktop"])
-    check("rpkg-import", "reichosctl pkg list | grep --color=never -E '^(opencode|reichos-installer|athena-sweetdark-design|rpkg) '", must=["opencode 2.6.7", "reichos-installer 0.1.0", "athena-sweetdark-design", "rpkg 0.1.0"])
+    check("rpkg-import", "reichosctl pkg list | grep --color=never -E '^(opencode|reichos-installer|athena-sweetdark-design|rpkg) '", must=["opencode 2.6.7", "reichos-installer 0.1.1", "athena-sweetdark-design", "rpkg 0.1.1"])
     check("agent-bridge", "reichosctl ping; reichosctl sh -- 'echo bridge-ok'; reichosctl --json info | head -3", must=["bridge-ok", "\"pong\""])
     check("opencode-install", "opencode --version; test -f /etc/opencode/opencode.json && grep -q reichos-mcp /etc/opencode/opencode.json && echo config-ok; test -f /etc/reichos/AGENTS.md && echo agents-ok", timeout=60, must=["config-ok", "agents-ok", "2.6.7"])
     check("opencode-autostart", "sleep 5; pgrep -a opencode | head -3", timeout=30, must=["opencode"])
@@ -310,7 +327,7 @@ def live_checks(vm: VM, report: dict) -> None:
         res = vm.run_cmd(
             env_cmd + "pkill -x opencode 2>/dev/null; pkill -x xfce4-terminal 2>/dev/null; sleep 1; "
             "nohup /usr/bin/reichos-installer --gui >/tmp/reichos-installer-gui.log 2>&1 & sleep 6; "
-            "if pgrep -f '/usr/bin/reichos-installer --gui' >/tmp/reichos-installer-gui.pid "
+            "if pgrep -f 'reichos-installer-gui' >/tmp/reichos-installer-gui.pid "
             "&& ! grep -q Traceback /tmp/reichos-installer-gui.log; then "
             "cat /tmp/reichos-installer-gui.pid; echo gui-running; "
             "else cat /tmp/reichos-installer-gui.log; exit 1; fi",
@@ -323,7 +340,24 @@ def live_checks(vm: VM, report: dict) -> None:
             png_gui = vm.screenshot("live-installer-gui")
             report["screenshot_installer"] = str(png_gui) if png_gui else None
             print(f"screenshot: {png_gui}", flush=True)
-        vm.run_cmd("pkill -f '/usr/bin/reichos-installer --gui' || true; sleep 1", timeout=20)
+        vm.run_cmd("pkill -f 'reichos-installer-gui' || true; sleep 1", timeout=20)
+        # Smoke-test the Reich Theme Manager GTK window and backend in the live session.
+        res = vm.run_cmd(
+            env_cmd + "nohup /usr/bin/reich-theme-manager >/tmp/reichos-theme-gui.log 2>&1 & sleep 5; "
+            "if pgrep -f '/usr/bin/reich-theme-manager' >/tmp/reichos-theme-gui.pid "
+            "&& ! grep -q Traceback /tmp/reichos-theme-gui.log; then "
+            "cat /tmp/reichos-theme-gui.pid; echo theme-gui-running; "
+            "else cat /tmp/reichos-theme-gui.log; exit 1; fi",
+            timeout=40,
+        )
+        theme_ok = res["rc"] == 0 and "theme-gui-running" in res["output"]
+        report["checks"]["theme-manager-gui"] = {"ok": theme_ok, "rc": res["rc"], "output": res["output"][-2500:]}
+        print(("PASS " if theme_ok else "FAIL ") + "theme-manager-gui", flush=True)
+        if theme_ok:
+            png_theme = vm.screenshot("live-theme-manager")
+            report["screenshot_theme"] = str(png_theme) if png_theme else None
+            print(f"screenshot: {png_theme}", flush=True)
+        vm.run_cmd("pkill -f '/usr/bin/reich-theme-manager' || true; sleep 1", timeout=20)
 
 
 def run_live(args) -> int:
@@ -343,13 +377,35 @@ def run_live(args) -> int:
         print("boot: live shell ready", flush=True)
         time.sleep(2)
         if args.install_disk:
-            disk_bytes = Path(args.install_disk).stat().st_size
-            cmd = (
-                "sudo reichos-installer --cli "
-                f"--disk /dev/vda --username {args.install_user} --password {args.install_password} "
-                f"--fullname 'ReichOS Test User' --hostname reichos-test --desktop xfce "
-                f"--display-manager lightdm --offline --yes --json"
-            )
+            if args.manual_install:
+                print("install: creating GPT + BIOS boot + root partitions with partition helpers...", flush=True)
+                for pcmd in (
+                    "sudo reichos-installer --cli --part-wipe /dev/vda",
+                    "sudo reichos-installer --cli --part-add /dev/vda 8 biosboot",
+                    "sudo reichos-installer --cli --part-add /dev/vda 0 root",
+                ):
+                    r = vm.run_cmd(pcmd, timeout=60)
+                    print(f"  {pcmd}: rc={r['rc']} {r['output'][-200:]}", flush=True)
+                    report["checks"][f"helper:{pcmd.split()[-3]}"] = {"ok": r["rc"] == 0, "output": r["output"][-500:]}
+                cmd = (
+                    "sudo reichos-installer --cli "
+                    f"--disk /dev/vda --manual-partition /dev/vda1:biosboot:false --manual-partition /dev/vda2:root:true "
+                    f"--username {args.install_user} --password {args.install_password} "
+                    f"--fullname 'ReichOS Test User' --hostname reichos-test --desktop xfce "
+                    f"--display-manager lightdm --offline --yes --json"
+                )
+            else:
+                extra = ""
+                if getattr(args, "uefi", False):
+                    extra += " --efi"
+                if getattr(args, "bootloader", "grub") != "grub":
+                    extra += f" --bootloader {args.bootloader}"
+                cmd = (
+                    "sudo reichos-installer --cli "
+                    f"--disk /dev/vda --username {args.install_user} --password {args.install_password} "
+                    f"--fullname 'ReichOS Test User' --hostname reichos-test --desktop xfce "
+                    f"--display-manager lightdm --offline --yes{extra} --json"
+                )
             print("install: running installer in live VM (this can take several minutes)...", flush=True)
             res = vm.run_cmd(cmd, timeout=args.install_timeout)
             (outdir / "installer-output.txt").write_text(res["output"])
@@ -422,10 +478,15 @@ def run_installed(args) -> int:
         check("installed-user", "whoami; cat /etc/hostname; id -nG", must=[args.user, "reichos-test", "wheel", "reichos-agent"])
         check("no-live-artifacts", "test ! -e /etc/reichos/live && test ! -e /etc/sudoers.d/10-reichos-live && test ! -e /home/reich && echo cleaned; cat /etc/reichos/installed.json", must=["cleaned", "ReichOS", "xfce", "lightdm"])
         check("installed-services", "systemctl is-active lightdm reichos-agentd NetworkManager; systemctl is-enabled lightdm reichos-agentd", must=["active", "enabled"])
-        check("installed-grub", f"echo {pw} | sudo -S sh -c 'test -f /boot/grub/grub.cfg && grep -q ReichOS /boot/grub/grub.cfg && echo grub-ok; cat /etc/fstab'", must=["grub-ok", "ext4", "UUID="])
+        if getattr(args, "bootloader", "grub") == "refind":
+            check("installed-bootloader", f"echo {pw} | sudo -S sh -c 'test -f /boot/refind_linux.conf && grep -q root=UUID= /boot/refind_linux.conf && echo refind-ok; ls /boot/efi/EFI/refind/refind_x64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI 2>/dev/null | head -3; cat /etc/fstab'", must=["refind-ok", "ext4", "UUID="])
+            check("installed-bootloader-record", "cat /etc/reichos/installed.json", must=["\"bootloader\": \"refind\"", "\"efi\": true"])
+        else:
+            check("installed-grub", f"echo {pw} | sudo -S sh -c 'test -f /boot/grub/grub.cfg && grep -q ReichOS /boot/grub/grub.cfg && echo grub-ok; cat /etc/fstab'", must=["grub-ok", "ext4", "UUID="])
         check("installed-kernel", "test -f /boot/vmlinuz-linux && test -f /boot/initramfs-linux.img && test ! -e /etc/mkinitcpio.conf.d/archiso.conf && echo kernel-ok; ls -l /boot | head -8", must=["kernel-ok", "vmlinuz-linux", "initramfs-linux.img"])
         check("installed-packages", "pacman -Q reichos-installer rpkg reichos-agent opencode reich-theme-manager athena-sweetdark-design reichos-release | cut -d' ' -f1 | sort", must=["rpkg", "opencode", "reich-theme-manager", "athena-sweetdark-design", "reichos-installer", "reichos-agent", "reichos-release"])
-        check("installed-rpkg", "reichosctl pkg list | grep --color=never -E '^(opencode|reich-theme-manager|rpkg) '; test -f /etc/rpkg/rpkg.conf && ! grep -q 'file:///opt/reichos' /etc/rpkg/rpkg.conf && echo rpkg-conf-ok", must=["opencode 2.6.7", "rpkg 0.1.0", "rpkg-conf-ok"])
+        check("installed-no-python", "if command -v python3 >/dev/null 2>&1 || command -v python >/dev/null 2>&1; then echo python-present; exit 1; fi; pacman -Q python python-gobject 2>/dev/null && exit 1; ls -d /usr/lib/python* >/dev/null 2>&1 && exit 1; echo no-python-ok", must=["no-python-ok"])
+        check("installed-rpkg", "reichosctl pkg list | grep --color=never -E '^(opencode|reich-theme-manager|rpkg) '; test -f /etc/rpkg/rpkg.conf && ! grep -q 'file:///opt/reichos' /etc/rpkg/rpkg.conf && echo rpkg-conf-ok", must=["opencode 2.6.7", "rpkg 0.1.1", "rpkg-conf-ok"])
         check("installed-agent", "reichosctl ping; test -S /run/reichos/agent.sock && echo socket-ok", must=["socket-ok"])
         check("installed-theme", "grep -h -E 'ThemeName|IconThemeName' ~/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml; test -d /usr/share/themes/Sweet-Dark-v40 && test -f /var/lib/pacman/sync/athena.db && echo theme-ok", must=["Sweet-Dark-v40", "candy-icons", "theme-ok"])
         # LightDM greeter is running before autologin test.
@@ -471,6 +532,9 @@ def main() -> int:
     p_live.add_argument("--install-user", default="testuser")
     p_live.add_argument("--install-password", default="reichos-test-pw")
     p_live.add_argument("--install-timeout", type=float, default=900)
+    p_live.add_argument("--manual-install", action="store_true", help="use the partition helpers + manual_partitions instead of guided erase-disk")
+    p_live.add_argument("--uefi", action="store_true", help="boot the live VM with OVMF (UEFI) instead of SeaBIOS")
+    p_live.add_argument("--bootloader", default="grub", choices=["grub", "refind"])
     p_live.add_argument("--screenshot-only", action="store_true")
     p_live.add_argument("--memory", default="4096")
 
@@ -481,6 +545,8 @@ def main() -> int:
     p_inst.add_argument("--password", default="reichos-test-pw")
     p_inst.add_argument("--timeout", type=float, default=240)
     p_inst.add_argument("--memory", default="4096")
+    p_inst.add_argument("--uefi-vars", default=None, help="OVMF vars file from the live UEFI install run")
+    p_inst.add_argument("--bootloader", default="grub", choices=["grub", "refind"])
 
     args = parser.parse_args()
     if args.mode == "live":

@@ -12,11 +12,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RPKG = ROOT / "bin" / "rpkg"
-sys.path.insert(0, str(ROOT / "src"))
-
-from rpkg.config import load_config  # noqa: E402
-from rpkg.transaction import run_scriptlet  # noqa: E402
-from rpkg.vercmp import vercmp  # noqa: E402
 
 
 def build_pkg(
@@ -105,7 +100,7 @@ class RpkgTestBase(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def rpkg(self, *args: str, expect: int | None = 0):
-        cmd = [sys.executable, str(RPKG), "--config", str(self.conf),
+        cmd = [str(RPKG), "--config", str(self.conf),
                "--root", str(self.root), *args]
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if expect is not None and proc.returncode != expect:
@@ -119,7 +114,7 @@ class RpkgTestBase(unittest.TestCase):
         # repo-add only writes the database; package files live alongside it.
         for pkg in pkgs:
             shutil.copy2(pkg, self.repo / "x86_64" / pkg.name)
-        cmd = [sys.executable, str(RPKG), "repo-add", str(self.db), *map(str, pkgs)]
+        cmd = [str(RPKG), "repo-add", str(self.db), *map(str, pkgs)]
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode != 0:
             self.fail(f"repo-add failed: {proc.stdout}\n{proc.stderr}")
@@ -151,37 +146,24 @@ class RpkgTestBase(unittest.TestCase):
 
 
 class VerCmpTests(unittest.TestCase):
+    def vc(self, a, b):
+        proc = subprocess.run([str(RPKG), "vercmp", a, b], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return int(proc.stdout.strip())
+
     def test_basic(self):
-        self.assertEqual(vercmp("1.0-1", "1.0-1"), 0)
-        self.assertEqual(vercmp("1.0-2", "1.0-1"), 1)
-        self.assertEqual(vercmp("1.0-1", "1.0-2"), -1)
-        self.assertEqual(vercmp("1:1.0-1", "2.0-1"), 1)
-        self.assertEqual(vercmp("1.0a-1", "1.0b-1"), -1)
-        self.assertEqual(vercmp("1.0rc1-1", "1.0-1"), -1)
-        self.assertEqual(vercmp("1.10-1", "1.9-1"), 1)
+        self.assertEqual(self.vc("1.0-1", "1.0-1"), 0)
+        self.assertEqual(self.vc("1.0-2", "1.0-1"), 1)
+        self.assertEqual(self.vc("1.0-1", "1.0-2"), -1)
+        self.assertEqual(self.vc("1:1.0-1", "2.0-1"), 1)
+        self.assertEqual(self.vc("1.0a-1", "1.0b-1"), -1)
+        self.assertEqual(self.vc("1.0rc1-1", "1.0-1"), -1)
+        self.assertEqual(self.vc("1.10-1", "1.9-1"), 1)
         # Matches pacman's vercmp: a '~' suffix is newer, while a plain alpha
         # suffix (1.0rc1) is older than the plain release.
-        self.assertEqual(vercmp("1.0~rc1-1", "1.0-1"), 1)
-        self.assertEqual(vercmp("1.0-1", "1.0"), 0)
-        self.assertEqual(vercmp("1.0.a-1", "1.0-1"), 1)
-
-
-class ScriptletTests(unittest.TestCase):
-    def test_scriptlet_runs_for_real_root(self):
-        tmp = Path(tempfile.mkdtemp(prefix="rpkg-scriptlet-"))
-        try:
-            conf = tmp / "rpkg.conf"
-            conf.write_text("[options]\nPacmanDB = none\n", encoding="utf-8")
-            cfg = load_config(conf, root_override="/")
-            marker = tmp / "marker.txt"
-            script = f"post_install() {{ echo \"$1\" > {marker}; }}\n"
-            ok = run_scriptlet(cfg, script, "post_install", ["1.2-3"])
-            self.assertTrue(ok)
-            self.assertEqual(marker.read_text().strip(), "1.2-3")
-            # Missing function is a no-op and still succeeds.
-            self.assertTrue(run_scriptlet(cfg, "other() { :; }\n", "post_install", ["1"]))
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+        self.assertEqual(self.vc("1.0~rc1-1", "1.0-1"), 1)
+        self.assertEqual(self.vc("1.0-1", "1.0"), 0)
+        self.assertEqual(self.vc("1.0.a-1", "1.0-1"), 1)
 
 
 class RpkgInstallTests(RpkgTestBase):

@@ -6,25 +6,34 @@ On an Arch Linux host with passwordless sudo (or run the sudo commands
 yourself), KVM for VM tests:
 
 ```sh
-sudo pacman -S --needed base-devel archiso qemu-system-x86 edk2-ovmf git curl
+sudo pacman -S --needed base-devel archiso qemu-system-x86 qemu-ui-gtk edk2-ovmf \
+  git curl gtk3 json-c pkgconf rustup
 ```
 
-Also required: `python3`, `git`, `curl`, and `makepkg` (build as a regular
-user, never root). The AUR icon dependencies for Sweet (`candy-icons-git`,
-`sweet-folders-icons-git`) are built automatically by
-`scripts/build-aur-deps.sh` (from AUR) and stored in `build/pkgs`.
+Also required: `python3` **only for our build/verification helper scripts**
+(`scripts/*.py`, `tests/*.py`, `scripts/release.sh`) — none of it is shipped in
+the ISO or installed system. Rust (via rustup/cargo, offline crates
+`serde`/`serde_json`/`libc` cached) and gcc build all system binaries.
+`makepkg` must run as a regular user, never root. The AUR icon dependencies for
+Sweet (`candy-icons-git`, `sweet-folders-icons-git`) are built automatically
+by `scripts/build-aur-deps.sh` (from AUR) and stored in `build/pkgs`.
 Network access to Arch mirrors, `hub.athenaos.org` and AUR/GitHub is needed the
-first time.
+first time. `qemu-ui-gtk` is only needed to open the QEMU window interactively;
+headless tests work without it.
 
 ## Quick build
 
 ```sh
 cd reichos
-./scripts/test.sh              # unit + integration tests (no root, ~10s)
-./scripts/build-packages.sh    # first-party packages -> build/pkgs
+./scripts/test.sh              # builds Rust+C binaries, runs 37 tests (no root)
+./scripts/build-system.sh      # builds all Rust + C system binaries -> build/bin
+./scripts/build-packages.sh    # first-party packages -> build/pkgs (cargo + gcc)
 ./scripts/build-repo.sh        # copy built packages -> repo/x86_64 + reichos.db
 ./scripts/build-iso.sh         # stage overlay, seed split DBs, run mkarchiso
 ```
+
+`build-iso.sh` fails if any expected package is missing and rebuilds the repo
+via `scripts/build-packages.sh` when requested (`REBUILD_PACKAGES=1`).
 
 `build-iso.sh`:
 
@@ -43,7 +52,7 @@ cd reichos
    (`REFRESH_DB=1` refreshes).
 4. Runs `sudo mkarchiso -v -w build/iso-work -o iso profile` with the log at
    `build/logs/mkarchiso.log`.
-5. Writes `iso/reichos-0.1.0-x86_64.iso` and `iso/SHA256SUMS`.
+5. Writes `iso/reichos-0.1.1-x86_64.iso` and `iso/SHA256SUMS`.
 
 Build-time configuration notes:
 
@@ -64,7 +73,8 @@ Build-time configuration notes:
 ## Building by hand
 
 ```sh
-# individual package
+# individual package (Rust crates build offline; PATH must include ~/.cargo/bin)
+export PATH="$HOME/.cargo/bin:$PATH"
 cd packages/rpkg && PKGDEST=../../build/pkgs makepkg -f --nodeps
 
 # repository
@@ -82,13 +92,16 @@ The vendored theme manager source lives in
 ## Testing
 
 ```sh
-./scripts/test.sh                       # 36 unit/integration tests
+./scripts/test.sh                       # 37 unit/integration tests (Rust/C binaries)
 ./scripts/test-network.sh               # real core/athena repo sync + search/info
 ./scripts/test-opencode.sh              # real OpenCode -> MCP tool call -> mcp list connected
 python3 scripts/test-vm.py live         # boot ISO headless, serial checks + screenshot
 python3 scripts/test-vm.py live --install-disk build/test-disk.raw
 python3 scripts/test-vm.py installed --disk build/test-disk.raw
 ```
+
+Both QEMU VM tests assert that the live/installed system contains **no Python**
+(`python`/`python3` absent, no Python packages, no `/usr/lib/python*`).
 
 `scripts/test-vm.py` uses KVM, QEMU's serial and monitor Unix sockets, and
 writes `summary.json`, `serial.log` and screenshots into `build/vm-live/` or
@@ -109,7 +122,7 @@ Installed-system test credentials in the VM script are `testuser` /
 ## Clean
 
 ```sh
-make clean           # build/, work/, out/, iso/*.iso, Python caches
+make clean           # build/, work/, out/, iso/*.iso, helper caches
 ```
 
 ## Troubleshooting

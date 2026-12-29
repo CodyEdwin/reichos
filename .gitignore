@@ -1,5 +1,6 @@
 # Build outputs
 /build/
+/rust/target/
 /iso/
 /repo/x86_64/*.pkg.tar.*
 /repo/x86_64/*.db*

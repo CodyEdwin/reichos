@@ -1,0 +1,40 @@
+[package]
+name = "reichos"
+version = "0.1.1"
+edition = "2021"
+description = "ReichOS system components (rpkg, agent bridge, installer, theme manager)"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+
+[[bin]]
+name = "rpkg"
+path = "src/bin/rpkg.rs"
+
+[[bin]]
+name = "reichos-agentd"
+path = "src/bin/reichos-agentd.rs"
+
+[[bin]]
+name = "reichosctl"
+path = "src/bin/reichosctl.rs"
+
+[[bin]]
+name = "reichos-mcp"
+path = "src/bin/reichos-mcp.rs"
+
+[[bin]]
+name = "reichos-installer"
+path = "src/bin/reichos-installer.rs"
+
+[[bin]]
+name = "reich-theme"
+path = "src/bin/reich-theme.rs"
+
+[profile.release]
+opt-level = 2
+strip = true
+lto = false

@@ -1,0 +1,4 @@
+#!/bin/sh
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+if [ -x "$ROOT/build/bin/reich-theme" ]; then exec "$ROOT/build/bin/reich-theme" "$@"; fi
+exec /usr/bin/reich-theme "$@"
