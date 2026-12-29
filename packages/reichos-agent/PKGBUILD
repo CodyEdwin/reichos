@@ -1,0 +1,25 @@
+# Maintainer: ReichOS contributors
+_pkgdir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_repo="$(cd "$_pkgdir/../.." && pwd)"
+pkgname=reichos-agent
+pkgver=$(<"$_repo/VERSION")
+pkgrel=1
+pkgdesc="Privileged ReichOS system-control daemon, reichosctl CLI and OpenCode MCP bridge"
+arch=('any')
+license=('MIT')
+depends=('python' 'rpkg' 'bash' 'coreutils' 'util-linux')
+backup=('etc/reichos/agent.json')
+options=('!strip')
+
+package() {
+  install -d "$pkgdir/usr/lib/reichos/reichos_agent"
+  install -m644 "$_repo"/src/reichos_agent/*.py "$pkgdir/usr/lib/reichos/reichos_agent/"
+  install -Dm755 "$_repo/bin/reichos-agentd" "$pkgdir/usr/bin/reichos-agentd"
+  install -Dm755 "$_repo/bin/reichosctl" "$pkgdir/usr/bin/reichosctl"
+  install -Dm755 "$_repo/bin/reichos-mcp" "$pkgdir/usr/bin/reichos-mcp"
+  install -Dm644 "$_pkgdir/agent.json" "$pkgdir/etc/reichos/agent.json"
+  install -Dm644 "$_pkgdir/reichos-agentd.service" "$pkgdir/usr/lib/systemd/system/reichos-agentd.service"
+  install -Dm644 "$_pkgdir/reichos-agent.sysusers" "$pkgdir/usr/lib/sysusers.d/reichos-agent.conf"
+  install -Dm644 "$_pkgdir/reichos-agent.tmpfiles" "$pkgdir/usr/lib/tmpfiles.d/reichos-agent.conf"
+  install -Dm644 "$_repo/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

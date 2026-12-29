@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install ReichOS
+Comment=Install ReichOS to a disk
+Exec=/usr/bin/reichos-installer-launch
+Icon=/usr/share/pixmaps/reichos-logo.png
+Terminal=false
+Categories=System;Settings;
+Keywords=install;reichos;disk;setup;
+StartupNotify=true

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["/etc/reichos/AGENTS.md"],
+  "mcp": {
+    "servers": {
+      "reichos": {
+        "type": "local",
+        "command": ["/usr/bin/reichos-mcp"],
+        "protocol": "legacy",
+        "codemode": false,
+        "timeout": {
+          "startup": 20000,
+          "catalog": 30000,
+          "execution": 3700000
+        }
+      }
+    }
+  },
+  "permissions": [
+    { "action": "reichos_*", "resource": "*", "effect": "allow" },
+    { "action": "shell", "resource": "sudo *", "effect": "deny" }
+  ]
+}

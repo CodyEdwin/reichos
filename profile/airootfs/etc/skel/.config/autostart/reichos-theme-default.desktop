@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ReichOS Sweet theme setup
+Comment=Apply the preinstalled Athena Sweet design with Reich Theme Manager on first login
+Exec=/usr/bin/reichos-theme-default
+Terminal=false
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

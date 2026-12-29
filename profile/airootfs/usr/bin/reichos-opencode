@@ -1,0 +1,3 @@
+#!/bin/sh
+# Open the OpenCode assistant in an XFCE terminal (ReichOS integrated assistant).
+exec xfce4-terminal --title="OpenCode — ReichOS Assistant" --geometry=118x34 -x opencode

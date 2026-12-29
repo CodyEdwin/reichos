@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Reich Theme Manager
+Comment=Switch between the eight Athena designs on XFCE 4
+Exec=/usr/bin/reich-theme-manager
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=XFCE;GTK;Settings;DesktopSettings;

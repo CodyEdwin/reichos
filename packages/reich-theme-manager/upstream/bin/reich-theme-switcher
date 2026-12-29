@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Compatible replacement for Athena's `theme-switcher` on XFCE4.
+
+Usage: reich-theme-switcher <design> | -a | --auto
+"""
+
+from pathlib import Path
+import sys
+
+
+def _bootstrap() -> None:
+    here = Path(__file__).resolve().parent
+    candidates = [
+        here.parent / "lib",
+        here.parent / "lib" / "reich-theme-manager",
+        Path("/usr/local/lib/reich-theme-manager"),
+    ]
+    for candidate in candidates:
+        if (candidate / "reich_theme_manager" / "__init__.py").is_file():
+            sys.path.insert(0, str(candidate))
+            return
+    raise SystemExit(
+        "reich-theme-switcher: cannot locate the reich_theme_manager package"
+    )
+
+
+_bootstrap()
+
+from reich_theme_manager.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main(["apply", *sys.argv[1:]]))

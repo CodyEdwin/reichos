@@ -1,0 +1,30 @@
+{
+  "socket": "/run/reichos/agent.sock",
+  "socket_group": "reichos-agent",
+  "socket_mode": "0660",
+  "mode": "full",
+  "allowed_groups": ["wheel", "reichos-agent"],
+  "allowed_users": [],
+  "audit_log": "/var/log/reichos/agent.log",
+  "backup_dir": "/var/lib/reichos/backups",
+  "lock_file": "/run/reichos/agent.lock",
+  "rpkg": "/usr/bin/rpkg",
+  "systemctl": "/usr/bin/systemctl",
+  "sysctl": "/usr/sbin/sysctl",
+  "ip": "/usr/bin/ip",
+  "journalctl": "/usr/bin/journalctl",
+  "sysctl_persist_path": "/etc/sysctl.d/99-reichos.conf",
+  "max_output_bytes": 1048576,
+  "default_timeout": 120,
+  "max_audit_param_chars": 2000,
+  "denied_command_patterns": [
+    "rm\\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\\s+/(\\s|$|\\*)",
+    "rm\\s+-[a-zA-Z]*f[a-zA-Z]*r[a-zA-Z]*\\s+/(\\s|$|\\*)",
+    "\\bmkfs(\\.\\w+)?\\b",
+    "\\bdd\\b[^\\n]*\\bof=/dev/",
+    ":\\s*\\(\\s*\\)\\s*\\{",
+    "\\bshred\\b[^\\n]*/dev/",
+    ">\\s*/dev/(sd|nvme|vd|hd)[a-z]",
+    "\\bwipefs\\b"
+  ]
+}

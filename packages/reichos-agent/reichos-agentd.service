@@ -1,0 +1,17 @@
+[Unit]
+Description=ReichOS system control agent (OpenCode MCP bridge)
+Documentation=https://github.com/CodyEdwin/reichos
+After=local-fs.target
+Wants=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/reichos-agentd --foreground
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=reichos
+RuntimeDirectoryMode=0755
+NoNewPrivileges=no
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Launcher for the reich-theme CLI (works from repo or installed tree)."""
+
+from pathlib import Path
+import sys
+
+
+def _bootstrap() -> None:
+    here = Path(__file__).resolve().parent
+    candidates = [
+        here.parent / "lib",  # source checkout: <repo>/bin/../lib
+        here.parent / "lib" / "reich-theme-manager",  # PREFIX/bin -> PREFIX/lib
+        Path("/usr/local/lib/reich-theme-manager"),
+    ]
+    for candidate in candidates:
+        if (candidate / "reich_theme_manager" / "__init__.py").is_file():
+            sys.path.insert(0, str(candidate))
+            return
+    raise SystemExit("reich-theme: cannot locate the reich_theme_manager package")
+
+
+_bootstrap()
+
+from reich_theme_manager.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

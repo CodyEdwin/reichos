@@ -1,0 +1,16 @@
+#!/bin/sh
+# Apply the preinstalled Athena "Sweet" design on first login of each user using
+# the Reich Theme Manager. This also handles arbitrary monitor names for the
+# wallpaper; if anything fails the pre-seeded XFCE configuration is still Sweet.
+marker="${XDG_CONFIG_HOME:-$HOME/.config}/reichos/theme-applied"
+if [ -e "$marker" ]; then
+    exit 0
+fi
+if ! command -v reich-theme >/dev/null 2>&1; then
+    exit 0
+fi
+mkdir -p "$(dirname "$marker")"
+if reich-theme apply sweet >/tmp/reich-theme-default.log 2>&1; then
+    touch "$marker"
+fi
+exit 0

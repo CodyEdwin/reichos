@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OpenCode Assistant
+Comment=OpenCode with the ReichOS system bridge (root control, audited)
+Exec=/usr/bin/reichos-opencode
+Icon=/usr/share/pixmaps/reichos-logo.png
+Terminal=false
+Categories=Development;Utility;X-XFCE;
+Keywords=opencode;ai;assistant;agent;terminal;
+StartupNotify=true

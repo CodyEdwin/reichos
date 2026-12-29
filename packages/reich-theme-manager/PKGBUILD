@@ -1,0 +1,19 @@
+# Maintainer: ReichOS contributors
+_pkgdir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+pkgname=reich-theme-manager
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Reich Theme Manager - install and apply Athena designs on XFCE 4 (fork of Athena Theme Manager)"
+arch=('any')
+license=('GPL-3.0-or-later')
+depends=('python' 'python-gobject' 'gtk3' 'pacman' 'sudo' 'curl' 'git')
+optdepends=('base-devel: build AUR dependencies for designs that need them'
+            'paru: optional AUR helper'
+            'yay: optional AUR helper')
+options=('!strip')
+
+package() {
+  cd "$_pkgdir/upstream"
+  make install DESTDIR="$pkgdir" PREFIX=/usr
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,97 @@
+# ReichOS live image package list.
+# Base system and live boot
+base
+linux
+linux-firmware
+mkinitcpio
+mkinitcpio-archiso
+archlinux-keyring
+systemd
+systemd-sysvcompat
+sudo
+util-linux
+e2fsprogs
+dosfstools
+mtools
+squashfs-tools
+syslinux
+grub
+efibootmgr
+arch-install-scripts
+
+# Networking
+networkmanager
+network-manager-applet
+wpa_supplicant
+dhcpcd
+
+# Graphics and XFCE 4 desktop
+xorg-server
+xorg-xrandr
+xorg-xrdb
+xorg-xset
+xf86-input-libinput
+xf86-video-qxl
+mesa
+lightdm
+lightdm-gtk-greeter
+xfce4-session
+xfwm4
+xfce4-panel
+xfce4-settings
+xfce4-terminal
+thunar
+thunar-volman
+tumbler
+xfdesktop
+xfce4-appfinder
+xfce4-pulseaudio-plugin
+xfce4-notifyd
+xfce4-power-manager
+xfce4-screenshooter
+garcon
+exo
+xfconf
+xdg-user-dirs
+xdg-utils
+desktop-file-utils
+hicolor-icon-theme
+ttf-dejavu
+ttf-liberation
+
+# Audio
+pipewire
+pipewire-pulse
+wireplumber
+alsa-utils
+
+# Tools
+git
+curl
+nano
+vim
+pciutils
+usbutils
+lsof
+psmisc
+iproute2
+iputils
+polkit
+polkit-gnome
+python
+python-gobject
+gtk3
+
+# Athena Sweet design (preinstalled) and its dependencies
+athena-sweetdark-design
+
+# OpenCode and ReichOS first-party packages (from the local [reichos] repo)
+opencode
+rpkg
+reichos-release
+reichos-agent
+reichos-opencode-config
+reichos-installer
+reich-theme-manager
+candy-icons-git
+sweet-folders-icons-git

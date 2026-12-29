@@ -1,0 +1,22 @@
+# Maintainer: ReichOS contributors
+_pkgdir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+pkgname=reichos-release
+pkgver=$(<"$_pkgdir/../../VERSION")
+pkgrel=1
+pkgdesc="ReichOS release branding assets, Athena repository mirrorlist and release metadata"
+arch=('any')
+license=('MIT')
+backup=('etc/motd')
+options=('!strip')
+
+# NOTE: /etc/os-release and /usr/lib/os-release are installed by the airootfs
+# overlay instead of this package because Arch's 'filesystem' package already
+# ships /etc/issue and /usr/lib/os-release (packages cannot overwrite them).
+package() {
+  install -Dm644 "$_pkgdir/os-release" "$pkgdir/usr/lib/reichos-release/os-release"
+  install -Dm644 "$_pkgdir/motd" "$pkgdir/etc/motd"
+  install -Dm644 "$_pkgdir/athena-mirrorlist" "$pkgdir/etc/pacman.d/athena-mirrorlist"
+  install -Dm644 "$_pkgdir/reichos-logo.png" "$pkgdir/usr/share/pixmaps/reichos-logo.png"
+  install -Dm644 "$_pkgdir/reichos-logo.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/reichos-logo.png"
+  install -Dm644 "$_pkgdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

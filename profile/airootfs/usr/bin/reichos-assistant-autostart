@@ -1,0 +1,10 @@
+#!/bin/sh
+# On the live image, open the OpenCode assistant automatically once the desktop is ready.
+# Installed systems do not auto-open it (the installer removes /etc/reichos/live); use
+# the desktop launcher or the panel icon instead.
+if [ ! -e /run/archiso ] && [ ! -e /etc/reichos/live ]; then
+    exit 0
+fi
+sleep 4
+[ -n "${DISPLAY:-}" ] || exit 0
+exec /usr/bin/reichos-opencode

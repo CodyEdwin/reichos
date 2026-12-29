@@ -1,0 +1,44 @@
+# Build outputs
+/build/
+/iso/
+/repo/x86_64/*.pkg.tar.*
+/repo/x86_64/*.db*
+/repo/x86_64/*.files*
+/work/
+/out/
+*.iso
+*.img
+*.qcow2
+*.raw
+
+# makepkg outputs in package dirs
+/packages/*/src/
+/packages/*/pkg/
+/packages/*/*.pkg.tar.*
+/packages/*/*.log
+/packages/*/__pycache__/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+
+# Generated live overlay staging (created by scripts/build-iso.sh)
+/profile/airootfs/opt/
+/profile/airootfs/home/reich/
+/profile/airootfs/var/
+/profile/airootfs/usr/share/pixmaps/reichos-logo.png
+/profile/airootfs/etc/os-release
+/profile/airootfs/usr/lib/os-release
+/profile/airootfs/etc/pacman.d/athena-mirrorlist
+/profile/airootfs/etc/reichos/live
+/profile/airootfs/etc/localtime
+/profile/airootfs/etc/systemd/system/multi-user.target.wants/
+/profile/airootfs/etc/systemd/system/getty.target.wants/
+/profile/airootfs/etc/systemd/system/display-manager.service
+/profile/syslinux/splash.png
+
+# Local test state
+/.test-tmp/

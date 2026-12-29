@@ -1,0 +1,13 @@
+#!/bin/sh
+# Launch the graphical ReichOS installer with the best available privilege escalation.
+set -eu
+if [ "$(id -u)" = "0" ]; then
+    exec /usr/bin/reichos-installer "$@"
+fi
+if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
+    exec sudo -E /usr/bin/reichos-installer "$@"
+fi
+if command -v pkexec >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    exec pkexec /usr/bin/reichos-installer "$@"
+fi
+exec /usr/bin/reichos-installer "$@"

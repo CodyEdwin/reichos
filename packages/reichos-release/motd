@@ -1,0 +1,17 @@
+
+   ____           _      ____  _____
+  |  _ \ ___  ___(_) ___|  _ \/  ___|
+  | |_) / _ \/ __| |/ _ \ |_) \___ \
+  |  _ <  __/ (__| |  __/  __/ ___) |
+  |_| \_\___|\___|_|\___|_|   |____/
+
+  ReichOS 0.1 "Genesis" — Arch-based, AI-native.
+
+  OpenCode is wired into the system through the reichos MCP bridge
+  (pkg, services, files, sysctl, network, root shell — audited and backed up).
+  Desktop: XFCE 4 + Athena Sweet + Reich Theme Manager.
+  Package manager: rpkg (pacman-compatible) alongside pacman.
+
+  Try:  reichosctl info | reichosctl --help | rpkg -Ss <query>
+        sudo reichos-installer        (GUI installer)
+        sudo reichos-installer --cli --help

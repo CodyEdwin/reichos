@@ -1,0 +1,4 @@
+d /run/reichos 0755 root reichos-agent -
+d /var/log/reichos 0750 root reichos-agent -
+d /var/lib/reichos 0755 root root -
+d /var/lib/reichos/backups 0700 root root -

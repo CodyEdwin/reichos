@@ -1,0 +1,19 @@
+# Maintainer: ReichOS contributors
+_pkgdir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_repo="$(cd "$_pkgdir/../.." && pwd)"
+pkgname=rpkg
+pkgver=$(<"$_repo/VERSION")
+pkgrel=1
+pkgdesc="ReichOS package manager - pacman-compatible CLI with two-way pacman database mirroring"
+arch=('any')
+license=('MIT')
+depends=('python' 'tar' 'zstd' 'coreutils')
+options=('!strip')
+
+package() {
+  install -d "$pkgdir/usr/lib/reichos/rpkg"
+  install -m644 "$_repo"/src/rpkg/*.py "$pkgdir/usr/lib/reichos/rpkg/"
+  install -Dm755 "$_repo/bin/rpkg" "$pkgdir/usr/bin/rpkg"
+  install -Dm644 "$_pkgdir/rpkg.conf" "$pkgdir/etc/rpkg/rpkg.conf"
+  install -Dm644 "$_repo/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

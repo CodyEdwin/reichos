@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Name=Reich Theme Manager
+Comment=Install and apply Athena OS themes on XFCE4
+Exec=reich-theme-manager
+Icon=preferences-desktop-theme
+Terminal=false
+Type=Application
+Categories=XFCE;GTK;Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+Keywords=theme;athena;xfce;appearance;icons;cursor;wallpaper;design;
+StartupNotify=true
+OnlyShowIn=XFCE;

@@ -1,0 +1,4 @@
+# ReichOS live image: the live user may administer the system without a password.
+# The installer removes this file and replaces it with 10-reichos (password required).
+%wheel ALL=(ALL:ALL) NOPASSWD: ALL
+Defaults:%wheel !requiretty

@@ -1,0 +1,10 @@
+# Athena OS repository mirrorlist (used by pacman and rpkg in ReichOS)
+
+# Worldwide
+Server = https://hub.athenaos.org/$repo/os/$arch
+
+# Germany
+Server = https://ftp.halifax.rwth-aachen.de/$repo/os/$arch
+
+# Netherlands
+Server = https://sync.athenaos.org/$repo/os/$arch

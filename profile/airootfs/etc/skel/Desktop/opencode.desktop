@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OpenCode Assistant
+Comment=OpenCode with full ReichOS system control
+Exec=/usr/bin/reichos-opencode
+Icon=/usr/share/pixmaps/reichos-logo.png
+Terminal=false
+Categories=Development;Utility;

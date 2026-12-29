@@ -1,0 +1,4 @@
+ReichOS 0.1 \n \l
+
+Welcome to ReichOS. Log in as the live user through LightDM, or use the serial console.
+OpenCode is preconfigured with the reichos system bridge. Run 'sudo reichos-installer --cli --help' for the scriptable installer.

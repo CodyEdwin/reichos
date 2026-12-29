@@ -1,0 +1,18 @@
+# Maintainer: ReichOS contributors
+_pkgdir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_repo="$(cd "$_pkgdir/../.." && pwd)"
+pkgname=reichos-opencode-config
+pkgver=$(<"$_repo/VERSION")
+pkgrel=1
+pkgdesc="System-wide OpenCode configuration wiring the reichos MCP system bridge"
+arch=('any')
+license=('MIT')
+depends=('opencode' 'reichos-agent')
+backup=('etc/opencode/opencode.json' 'etc/reichos/AGENTS.md')
+options=('!strip')
+
+package() {
+  install -Dm644 "$_pkgdir/opencode.json" "$pkgdir/etc/opencode/opencode.json"
+  install -Dm644 "$_pkgdir/AGENTS.md" "$pkgdir/etc/reichos/AGENTS.md"
+  install -Dm644 "$_repo/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

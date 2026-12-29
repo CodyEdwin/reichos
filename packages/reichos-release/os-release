@@ -1,0 +1,15 @@
+NAME="ReichOS"
+PRETTY_NAME="ReichOS 0.1 \"Genesis\""
+ID=reichos
+ID_LIKE=arch
+BUILD_ID=rolling
+VERSION_ID=0.1.0
+VERSION="0.1.0 (Genesis)"
+VERSION_CODENAME=genesis
+ANSI_COLOR="38;2;213;123;255"
+HOME_URL="https://github.com/CodyEdwin/reichos"
+DOCUMENTATION_URL="https://github.com/CodyEdwin/reichos/tree/main/docs"
+SUPPORT_URL="https://github.com/CodyEdwin/reichos/issues"
+BUG_REPORT_URL="https://github.com/CodyEdwin/reichos/issues"
+PRIVACY_POLICY_URL="https://github.com/CodyEdwin/reichos"
+LOGO=reichos-logo
