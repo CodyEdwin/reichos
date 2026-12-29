@@ -164,7 +164,6 @@ class VM:
         self.counter += 1
         n = self.counter
         start_marker = f"__START_{n}__"
-        done_re = re.compile(rf"__DONE_{n}__=(\d+)".encode())
         full = f"echo {start_marker}; ( {cmd} ); echo __DONE_{n}__=$?"
         self.send(full + "\r")
         begin = len(self.serial_buf)
@@ -173,10 +172,10 @@ class VM:
         while time.time() < deadline:
             self.drain()
             chunk = self.serial_buf[begin:]
-            # Require both the echoed command and the result marker. The first
-            # occurrence may be inside the echoed command line; take the last
-            # match at end of output where the marker starts a line.
-            matches = list(re.finditer(rf"(?:^|\r?\n)__DONE_{n}__=(\d+)".encode(), chunk))
+            # Shell integration OSC sequences can be interleaved around our
+            # markers, so match anywhere. The echoed command contains the
+            # literal '$?' rather than digits, so only real results match.
+            matches = list(re.finditer(rf"__DONE_{n}__=(\d+)".encode(), chunk))
             if matches:
                 match = matches[-1]
                 break
@@ -185,8 +184,8 @@ class VM:
             time.sleep(0.2)
         if match is None:
             raise RuntimeError(f"command timed out after {timeout}s: {cmd[:120]}\n--- tail ---\n{self.serial_buf[begin:].decode(errors='replace')[-3000:]}")
-        after_start = re.search(rf"(?:^|\r?\n){start_marker}\r?\n".encode(), chunk)
-        output = chunk[after_start.end():match.start()] if after_start else chunk[:match.start()]
+        starts = list(re.finditer(rf"__START_{n}__\r?\n".encode(), chunk))
+        output = chunk[starts[-1].end():match.start()] if starts else chunk[:match.start()]
         text = output.decode("utf-8", "replace").replace("\r\n", "\n").strip("\n")
         return {"rc": int(match.group(1)), "output": text}
 
@@ -285,7 +284,7 @@ def live_checks(vm: VM, report: dict) -> None:
         return res
 
     check("os-release", "head -4 /etc/os-release", must=["NAME=\"ReichOS\"", "ID=reichos"])
-    check("user", "whoami; hostname; id -nG", must=["reich", "reichos-live"])
+    check("user", "whoami; cat /etc/hostname; id -nG", must=["reich", "reichos-live", "wheel", "reichos-agent"])
     check("services", "systemctl is-active lightdm reichos-agentd NetworkManager", must=["active"])
     check("xfce-processes", "pgrep -a xfce4-session; pgrep -a xfwm4; pgrep -a xfdesktop; pgrep -a xfce4-panel", must=["xfce4-session", "xfwm4", "xfdesktop", "xfce4-panel"])
     check("theme-files", "grep -h -E 'ThemeName|IconThemeName|CursorThemeName' ~/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml; grep -h '/general/theme\\|name=\"theme\"' ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml | head -2", must=["Sweet-Dark-v40", "candy-icons", "oreo_spark_purple_cursors", "Everblush-xfwm"])
@@ -296,9 +295,10 @@ def live_checks(vm: VM, report: dict) -> None:
     )
     check("xfconf-live", env_cmd + "xfconf-query -c xsettings -p /Net/ThemeName; xfconf-query -c xfwm4 -p /general/theme; xfconf-query -c xfce4-desktop -lv | grep -m1 last-image", must=["Sweet-Dark-v40", "Everblush-xfwm", "neon-circle.png"])
     check("sweet-assets", "test -f /usr/share/backgrounds/athena/neon-circle.png && test -d /usr/share/themes/Sweet-Dark-v40 && test -d /usr/share/icons/candy-icons && echo assets-ok", must=["assets-ok"])
+    check("theme-manager", env_cmd + "test -f /var/lib/pacman/sync/athena.db && echo athena-db-ok; reich-theme status; reich-theme list | grep -E 'sweet|temple'", must=["athena-db-ok", "Active Athena design: Sweet", "Sweet-Dark-v40", "sweet", "active"])
     check("packages", "pacman -Q athena-sweetdark-design reich-theme-manager reichos-installer reichos-agent rpkg opencode reichos-opencode-config | cut -d' ' -f1 | sort", must=["athena-sweetdark-design", "opencode", "reich-theme-manager", "reichos-installer", "reichos-agent", "rpkg", "reichos-opencode-config"])
     check("open-theme-manager", "command -v reich-theme; command -v reich-theme-manager; ls /usr/share/applications/reich-theme-manager.desktop /usr/share/applications/reichos-installer.desktop /usr/share/applications/reichos-opencode.desktop", must=["/usr/bin/reich-theme", "/usr/bin/reich-theme-manager", "reich-theme-manager.desktop", "reichos-installer.desktop", "reichos-opencode.desktop"])
-    check("rpkg-import", "reichosctl pkg list | grep -E '^(opencode|reichos-installer|athena-sweetdark-design|rpkg) '", must=["opencode 2.6.7", "reichos-installer 0.1.0", "athena-sweetdark-design", "rpkg 0.1.0"])
+    check("rpkg-import", "reichosctl pkg list | grep --color=never -E '^(opencode|reichos-installer|athena-sweetdark-design|rpkg) '", must=["opencode 2.6.7", "reichos-installer 0.1.0", "athena-sweetdark-design", "rpkg 0.1.0"])
     check("agent-bridge", "reichosctl ping; reichosctl sh -- 'echo bridge-ok'; reichosctl --json info | head -3", must=["bridge-ok", "\"pong\""])
     check("opencode-install", "opencode --version; test -f /etc/opencode/opencode.json && grep -q reichos-mcp /etc/opencode/opencode.json && echo config-ok; test -f /etc/reichos/AGENTS.md && echo agents-ok", timeout=60, must=["config-ok", "agents-ok", "2.6.7"])
     check("opencode-autostart", "sleep 5; pgrep -a opencode | head -3", timeout=30, must=["opencode"])
@@ -403,6 +403,7 @@ def run_installed(args) -> int:
         if not vm.wait_output(rb"\$ ", 30, start_at=len(vm.serial_buf) - 200):
             raise RuntimeError("login failed (no shell prompt)")
         print("boot: logged in via serial", flush=True)
+        pw = args.password
 
         def check(name: str, cmd: str, timeout: float = 60.0, must: list[str] | None = None):
             res = vm.run_cmd(cmd, timeout=timeout)
@@ -418,20 +419,21 @@ def run_installed(args) -> int:
             return res
 
         check("installed-os-release", "cat /etc/os-release | head -4", must=["ReichOS", "ID=reichos"])
-        check("installed-user", "whoami; hostname; id -nG", must=[args.user, "reichos-test", "wheel"])
+        check("installed-user", "whoami; cat /etc/hostname; id -nG", must=[args.user, "reichos-test", "wheel", "reichos-agent"])
         check("no-live-artifacts", "test ! -e /etc/reichos/live && test ! -e /etc/sudoers.d/10-reichos-live && test ! -e /home/reich && echo cleaned; cat /etc/reichos/installed.json", must=["cleaned", "ReichOS", "xfce", "lightdm"])
         check("installed-services", "systemctl is-active lightdm reichos-agentd NetworkManager; systemctl is-enabled lightdm reichos-agentd", must=["active", "enabled"])
-        check("installed-grub", "test -f /boot/grub/grub.cfg && grep -q ReichOS /boot/grub/grub.cfg && echo grub-ok; cat /etc/fstab", must=["grub-ok", " / ", "UUID="])
+        check("installed-grub", f"echo {pw} | sudo -S sh -c 'test -f /boot/grub/grub.cfg && grep -q ReichOS /boot/grub/grub.cfg && echo grub-ok; cat /etc/fstab'", must=["grub-ok", "ext4", "UUID="])
+        check("installed-kernel", "test -f /boot/vmlinuz-linux && test -f /boot/initramfs-linux.img && test ! -e /etc/mkinitcpio.conf.d/archiso.conf && echo kernel-ok; ls -l /boot | head -8", must=["kernel-ok", "vmlinuz-linux", "initramfs-linux.img"])
         check("installed-packages", "pacman -Q reichos-installer rpkg reichos-agent opencode reich-theme-manager athena-sweetdark-design reichos-release | cut -d' ' -f1 | sort", must=["rpkg", "opencode", "reich-theme-manager", "athena-sweetdark-design", "reichos-installer", "reichos-agent", "reichos-release"])
-        check("installed-rpkg", "reichosctl pkg list | grep -E '^(opencode|reich-theme-manager|rpkg) '; test -f /etc/rpkg/rpkg.conf && ! grep -q 'file:///opt/reichos' /etc/rpkg/rpkg.conf && echo rpkg-conf-ok", must=["opencode 2.6.7", "rpkg 0.1.0", "rpkg-conf-ok"])
+        check("installed-rpkg", "reichosctl pkg list | grep --color=never -E '^(opencode|reich-theme-manager|rpkg) '; test -f /etc/rpkg/rpkg.conf && ! grep -q 'file:///opt/reichos' /etc/rpkg/rpkg.conf && echo rpkg-conf-ok", must=["opencode 2.6.7", "rpkg 0.1.0", "rpkg-conf-ok"])
         check("installed-agent", "reichosctl ping; test -S /run/reichos/agent.sock && echo socket-ok", must=["socket-ok"])
-        check("installed-theme", "grep -h -E 'ThemeName|IconThemeName' ~/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml; test -d /usr/share/themes/Sweet-Dark-v40 && echo theme-ok", must=["Sweet-Dark-v40", "candy-icons", "theme-ok"])
+        check("installed-theme", "grep -h -E 'ThemeName|IconThemeName' ~/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml; test -d /usr/share/themes/Sweet-Dark-v40 && test -f /var/lib/pacman/sync/athena.db && echo theme-ok", must=["Sweet-Dark-v40", "candy-icons", "theme-ok"])
         # LightDM greeter is running before autologin test.
         check("greeter-running", "pgrep -a lightdm; pgrep -a lightdm-gtk-greeter; pgrep -a Xorg | head -2", must=["lightdm-gtk-greeter"])
         # Configure temporary autologin to verify the installed desktop session.
-        pw = args.password
         cmd = (
-            f"echo {pw} | sudo -S sh -c 'printf \"[Seat:*]\\nautologin-user={args.user}\\nautologin-user-timeout=0\\nautologin-session=xfce\\n\" "
+            f"echo {pw} | sudo -S sh -c 'groupadd -f autologin; usermod -aG autologin {args.user}; "
+            f"printf \"[Seat:*]\\nautologin-user={args.user}\\nautologin-user-timeout=0\\nautologin-session=xfce\\n\" "
             "> /etc/lightdm/lightdm.conf.d/99-test-autologin.conf' && "
             f"echo {pw} | sudo -S systemctl restart lightdm"
         )

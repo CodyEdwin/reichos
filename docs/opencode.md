@@ -44,6 +44,15 @@ OpenCode config (`opencode.json`):
 through the structured, audited bridge (tools named `reichos_<tool>`). The
 bridge tools run **as root** in the daemon.
 
+## First run
+
+OpenCode starts on the live desktop automatically in a terminal, but it does
+not ship with any model provider credentials. In the OpenCode TUI connect a
+provider with `/connect` (or run `opencode auth login`); the status line shows
+`1 MCP` when the `reichos` bridge is attached. Once a model is selected, ask it
+to call a bridge tool, for example: "Use reichos_system_info and summarize this
+machine", or "Use reichos_pkg_search to find the temple design".
+
 ## Tools
 
 **Inspect:** `system_info`, `network_info`, `user_list`, `file_read`, `file_list`,

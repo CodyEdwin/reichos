@@ -96,7 +96,8 @@ with `user-session` pointing at the installed desktop's session file (e.g.
 4. **Scrub live artifacts**: remove `/home/reich`, the live account from
    `/etc/passwd|group|shadow|gshadow|subuid|subgid` and member lists, live
    sudoers, LightDM autologin drop-in, serial autologin drop-in, live sysusers
-   file, `/etc/reichos/live` marker.
+   file, `/etc/reichos/live` marker, the archiso mkinitcpio drop-in
+   (`/etc/mkinitcpio.conf.d/archiso.conf`), and the live setup unit/script.
 5. **Configure**: hostname/hosts, timezone symlink + `/etc/timezone`, locale
    (`locale.gen`, `locale-gen`, `locale.conf`), `vconsole.conf`, `hwclock`.
 6. **Install desktop/DM** if needed (see table), write session/display manager
@@ -107,14 +108,19 @@ with `user-session` pointing at the installed desktop's session file (e.g.
 8. **Enable services**: disable all DMs, enable chosen DM + `NetworkManager` +
    `reichos-agentd` + `serial-getty@ttyS0.service` (headless serial login),
    default `graphical.target`.
-9. **GRUB**: UEFI install (`--efi-directory=/boot/efi --bootloader-id=ReichOS`)
-   plus a `--removable --no-nvram` fallback copy; BIOS `grub-install --target=i386-pc`;
-   `grub-mkconfig -o /boot/grub/grub.cfg`; sets `GRUB_DISTRIBUTOR="ReichOS"`.
-10. **fstab** via `genfstab -U` when available, else manual UUID lines.
-11. **Finalize**: new `/etc/machine-id` + D-Bus id, remove live local repo
-    (`/opt/reichos/repo`), rpkg live DB/sync/cache (so rpkg re-imports the
-    pacman DB on first use), live audit log/backups, strip the `[reichos]`
-    local repo from `/etc/rpkg/rpkg.conf` (Arch + Athena repos remain), write
+9. **Kernel and initramfs**: copy `/usr/lib/modules/<release>/vmlinuz` to
+   `/boot/vmlinuz-linux` and run `mkinitcpio -P` in the chroot (the live
+   airootfs has no kernel in `/boot` and its initramfs is archiso-specific).
+10. **GRUB**: UEFI install (`--efi-directory=/boot/efi --bootloader-id=ReichOS`)
+    plus a `--removable --no-nvram` fallback copy; BIOS `grub-install --target=i386-pc`;
+    `grub-mkconfig -o /boot/grub/grub.cfg`; sets `GRUB_DISTRIBUTOR="ReichOS"`.
+11. **fstab** via `genfstab -U` when available, else manual UUID lines.
+12. **Finalize**: new `/etc/machine-id` + D-Bus id, copy the pre-seeded pacman
+    sync databases from `/opt/reichos/pacman-sync` to `/var/lib/pacman/sync`
+    (so the Reich Theme Manager works immediately), remove `/opt/reichos`, rpkg
+    live DB/sync/cache (so rpkg re-imports the pacman DB on first use), live
+    audit log/backups, strip the `[reichos]` local repo from
+    `/etc/rpkg/rpkg.conf` (Arch + Athena repos remain), write
     `/etc/reichos/installed.json`, unmount and clean up.
 
 ## Testing

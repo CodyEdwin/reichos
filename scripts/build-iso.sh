@@ -39,6 +39,16 @@ done
 
 # 2. Stage the live-only overlay (generated, not tracked in git) ----------------
 log "staging live overlay: /opt/reichos/repo, /home/reich, pacman sync databases"
+cp -f "$ROOT/packages/reichos-release/os-release" "$AIROOTFS/etc/os-release"
+ln -sfn /usr/share/zoneinfo/UTC "$AIROOTFS/etc/localtime"
+if [ ! -f "$PROFILE/syslinux/splash.png" ]; then
+  if command -v rsvg-convert >/dev/null 2>&1; then
+    rsvg-convert -w 640 -h 480 "$ROOT/assets/reichos-splash.svg" -o "$PROFILE/syslinux/splash.png"
+  else
+    echo "error: profile/syslinux/splash.png is missing and rsvg-convert is not available" >&2
+    exit 1
+  fi
+fi
 rm -rf "$AIROOTFS/opt/reichos/repo"
 mkdir -p "$AIROOTFS/opt/reichos/repo/x86_64"
 cp -a "$ROOT"/repo/x86_64/. "$AIROOTFS/opt/reichos/repo/x86_64/"
@@ -50,7 +60,11 @@ mkdir -p "$AIROOTFS/home/reich/.config/reichos" "$AIROOTFS/home/reich/Desktop"
 chmod 700 "$AIROOTFS/home/reich"
 chmod +x "$AIROOTFS"/home/reich/Desktop/*.desktop 2>/dev/null || true
 
-SYNC="$AIROOTFS/var/lib/pacman/sync"
+# mkarchiso deletes /var/lib/pacman/sync from the airootfs at build time, so the
+# databases are staged under /opt/reichos/pacman-sync and copied into place by
+# reichos-live-setup.service at boot (and into installed systems by the installer).
+rm -rf "$AIROOTFS/var"
+SYNC="$AIROOTFS/opt/reichos/pacman-sync"
 mkdir -p "$SYNC"
 fetch_db() {
   local name="$1" url="$2"

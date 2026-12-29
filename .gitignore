@@ -29,16 +29,6 @@ __pycache__/
 /profile/airootfs/opt/
 /profile/airootfs/home/reich/
 /profile/airootfs/var/
-/profile/airootfs/usr/share/pixmaps/reichos-logo.png
-/profile/airootfs/etc/os-release
-/profile/airootfs/usr/lib/os-release
-/profile/airootfs/etc/pacman.d/athena-mirrorlist
-/profile/airootfs/etc/reichos/live
-/profile/airootfs/etc/localtime
-/profile/airootfs/etc/systemd/system/multi-user.target.wants/
-/profile/airootfs/etc/systemd/system/getty.target.wants/
-/profile/airootfs/etc/systemd/system/display-manager.service
-/profile/syslinux/splash.png
 
 # Local test state
 /.test-tmp/

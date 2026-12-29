@@ -37,7 +37,91 @@ Released: 2026-12-29 (local artifact release)
 
 ## Verification (fresh results)
 
-_This section is filled from the final verification pass before release._
+All checks below are reproduced by the scripts in `scripts/`. Final evidence
+lives under `build/final/` and `build/logs/`.
+
+### Unit and integration tests (no root)
+
+`./scripts/test.sh` — **36 tests, OK**:
+
+- `tests/test_rpkg.py` (7): version comparison parity with pacman, scriptlet
+  execution, full install/upgrade/remove lifecycle with dependency and virtual
+  provide resolution, `.pacnew`/`.pacsave`, cascade/autoremove/nosave, download
+  only, local package files, replaces/needed, pacman DB mirroring (including a
+  real `pacman --root <root> -Q` query), pacman-import and reconcile.
+- `tests/test_agent.py` (12): daemon peer auth and rejection, audit log,
+  shell deny patterns + timeout/process-group kill, file write/read/list/delete
+  with backup and restore, sysctl validation, package tool wiring, lock switch,
+  read-only mode, `reichosctl` CLI, MCP stdio initialize/tools/list/tools/call
+  with 31 tools.
+- `tests/test_installer.py` (17): catalog and package planning, session file
+  detection, config validation/masking, backend install with a fake root
+  (hostname/locale/timezone/keymap, Sweet session, live artifact and account
+  cleanup including group member removal, pacman sync DB preservation, rpkg
+  config rewrite, installed metadata), Plasma offline rejection, Cinnamon +
+  SDDM, i3 + greetd, GNOME session preference, CLI listing/refusal/JSON/
+  config-file/error paths, GUI import. Kernel/initramfs generation and GRUB
+  are covered by the QEMU install/boot test below.
+
+### Real repositories and OpenCode
+
+- `./scripts/test-network.sh` — syncs real Arch `core` and Athena repositories
+  with rpkg and checks `-Ss`/`-Si` for `bash`, `athena-sweetdark-design` and
+  `athena-graphite-design`: **passed**.
+- `./scripts/test-opencode.sh` — starts `reichos-agentd` with a temporary
+  config, boots `opencode serve`, has OpenCode invoke `reichos_system_info`
+  (answer: `hostname: arch`, `agent_version: 0.1.0`), checks
+  `opencode mcp list` → `✓ reichos connected`, and checks the daemon audit log
+  recorded `system.info`: **passed**.
+
+### QEMU: live ISO
+
+`python3 scripts/test-vm.py live --outdir build/final/vm-live` (BIOS/SeaBIOS,
+KVM, 1280×800 headless VGA, serial + monitor sockets):
+
+- boots to the serial shell as `reich` (autologin) and to the XFCE 4 desktop via
+  LightDM autologin;
+- all checks pass: os-release, user/groups (`wheel`, `reichos-agent`),
+  `lightdm`/`reichos-agentd`/`NetworkManager` active, XFCE processes
+  (`xfce4-session`, `xfwm4`, `xfdesktop`, `xfce4-panel`), Sweet theme in
+  `xsettings`/`xfwm4` and live via `xfconf-query`, Sweet assets, Reich Theme
+  Manager status (`Active Athena design: Sweet`, Athena repo configured, seven
+  other designs available), installed packages, rpkg import via pacman DB,
+  agent bridge (`ping`, root command, info), OpenCode 2.6.7 with config and
+  agents file, OpenCode autostart terminal, and the GTK installer window;
+- screenshots: `build/final/vm-live/live-desktop.png`,
+  `build/final/vm-live/live-installer-gui.png`.
+
+### QEMU: end-to-end install and installed boot
+
+1. `python3 scripts/test-vm.py live --outdir build/final/live-install
+   --install-disk build/final/test-disk.raw` boots the live ISO with a blank
+   20 GiB virtio disk, runs
+   `sudo reichos-installer --cli --offline --yes --json ...` in the live VM
+   (GPT + BIOS boot + ext4, unsquashfs, system config, user, service enables,
+   kernel copy + `mkinitcpio -P`, GRUB install, fstab, finalize) and reports
+   `"ok": true`; all live checks still pass afterwards. Screenshot:
+   `build/final/live-install/live-desktop.png`.
+2. `python3 scripts/test-vm.py installed --disk build/final/test-disk.raw
+   --outdir build/final/installed` boots the installed disk with GRUB + kernel
+   + initramfs, logs in as `testuser` on the serial console, and passes all
+   installed checks: ReichOS os-release, username/hostname/groups, live
+   artifacts removed and `installed.json` present, `lightdm` /
+   `reichos-agentd` / `NetworkManager` active and enabled, GRUB config with
+   ReichOS entry and generated fstab, `/boot/vmlinuz-linux` +
+   `/boot/initramfs-linux.img` with archiso mkinitcpio drop-in removed,
+   installed packages, rpkg via the bridge with the local live repo stripped,
+   agent bridge, Sweet theme assets and athena sync DB, LightDM greeter
+   running; then restarts LightDM with the test user in `autologin` to verify
+   the installed XFCE desktop. Screenshot:
+   `build/final/installed/installed-desktop.png`.
+
+### Artifact checksum
+
+- ISO: `iso/reichos-0.1.0-x86_64.iso`
+  SHA-256 `3d129a83544bea00e4eecf6a7277fcc60ccaadbdf1024b0698d39b5fe7fc7765`
+- `cd iso && sha256sum -c SHA256SUMS` — OK
+- `./scripts/release.sh` — writes `out/release-manifest.json`.
 
 ## Known limitations
 

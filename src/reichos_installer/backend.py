@@ -49,6 +49,10 @@ LIVE_ARTIFACTS = [
     "etc/sudoers.d/10-reichos-live",
     "usr/lib/sysusers.d/reichos-live.conf",
     "usr/lib/tmpfiles.d/reichos-live.conf",
+    "etc/mkinitcpio.conf.d/archiso.conf",
+    "etc/systemd/system/multi-user.target.wants/reichos-live-setup.service",
+    "usr/lib/systemd/system/reichos-live-setup.service",
+    "usr/bin/reichos-live-setup",
 ]
 
 INSTALLER_SUDOERS = """\
@@ -386,6 +390,7 @@ class Installer:
             "useradd", "-m", "-G", ",".join(groups), "-s", "/bin/bash",
             "-c", cfg.fullname or cfg.username, cfg.username,
         ])
+        ch.run(["chown", "-R", f"{cfg.username}:{cfg.username}", f"/home/{cfg.username}"])
         ch.run(["chpasswd"], input_text=f"{cfg.username}:{cfg.password}\n")
         if cfg.root_password:
             ch.run(["chpasswd"], input_text=f"root:{cfg.root_password}\n")
@@ -410,12 +415,42 @@ class Installer:
         ch.run(["systemctl", "set-default", "graphical.target"], check=False)
 
     # ------------------------------------------------------------ bootloader
+    def _prepare_kernel(self, ch: Chroot) -> None:
+        """Install the kernel image into /boot and generate a real initramfs.
+
+        The live airootfs has no kernel in /boot (archiso keeps it in the ISO's
+        boot directory and cleans the pacstrap /boot), so without this step
+        GRUB would have no kernel to boot. The kernel image lives in
+        /usr/lib/modules/<release>/vmlinuz in the installed target.
+        """
+        assert self.root is not None
+        boot = self.root / "boot"
+        boot.mkdir(parents=True, exist_ok=True)
+        modules = sorted((self.root / "usr/lib/modules").glob("*/vmlinuz"))
+        if modules:
+            shutil.copy2(modules[-1], boot / "vmlinuz-linux")
+        else:
+            candidates: list[Path] = []
+            iso_boot = Path("/run/archiso/bootmnt/arch/boot")
+            if iso_boot.is_dir():
+                candidates.extend(sorted(iso_boot.glob("*/vmlinuz-linux")))
+                candidates.extend(sorted(iso_boot.glob("*/vmlinuz")))
+            if not candidates:
+                raise InstallError("could not find a Linux kernel image (vmlinuz) to install in /boot")
+            shutil.copy2(candidates[0], boot / "vmlinuz-linux")
+        self.log(":: Generating initramfs (mkinitcpio -P)")
+        ch.run(["mkinitcpio", "-P"])
+        for name in ("initramfs-linux.img",):
+            if not (boot / name).is_file() and not self.dry_chroot:
+                raise InstallError(f"mkinitcpio did not produce /boot/{name}")
+
     def _install_bootloader(self, ch: Chroot) -> None:
         if self.cfg.skip_bootloader:
             self.log(":: Skipping bootloader (disabled by configuration)")
             return
         assert self.root is not None
         self.log(f":: Installing GRUB ({'UEFI' if self.efi else 'BIOS'})")
+        self._prepare_kernel(ch)
         default_grub = self._read("etc/default/grub")
         if default_grub:
             lines = default_grub.splitlines()
@@ -510,10 +545,18 @@ class Installer:
         machine_id = uuid.uuid4().hex
         self._write("etc/machine-id", machine_id + "\n", mode=0o444)
         self._write("var/lib/dbus/machine-id", machine_id + "\n", mode=0o444)
-        # Live-only repositories, caches and state.
-        repo_dir = self.root / "opt" / "reichos" / "repo"
-        if repo_dir.exists():
-            shutil.rmtree(repo_dir, ignore_errors=True)
+        # Preserve the pre-seeded pacman sync databases (needed by the Reich
+        # Theme Manager to list/install other Athena designs without an
+        # immediate `pacman -Sy`), then drop the live-only repository tree.
+        live_sync = self.root / "opt" / "reichos" / "pacman-sync"
+        if live_sync.is_dir():
+            target_sync = self.root / "var" / "lib" / "pacman" / "sync"
+            target_sync.mkdir(parents=True, exist_ok=True)
+            for db in live_sync.glob("*.db"):
+                shutil.copy2(db, target_sync / db.name)
+        live_opt = self.root / "opt" / "reichos"
+        if live_opt.exists():
+            shutil.rmtree(live_opt, ignore_errors=True)
         for rel in ("var/lib/rpkg/local/db.json", "var/log/reichos/agent.log",
                     "var/lib/pacman/db.lck", "var/lib/rpkg/rpkg.lock"):
             try:

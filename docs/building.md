@@ -32,10 +32,15 @@ cd reichos
 2. Builds the two AUR icon packages if absent from the repo.
 3. Stages the live-only overlay: copies `repo/x86_64` to
    `profile/airootfs/opt/reichos/repo/x86_64`, copies `etc/skel` to
-   `profile/airootfs/home/reich`, and downloads pacman sync databases
-   (`core`, `extra`, `athena`) into `profile/airootfs/var/lib/pacman/sync` so
-   the live system's package tools and Reich Theme Manager work immediately.
-   Cached databases live in `build/pacman-sync-cache` (`REFRESH_DB=1` refreshes).
+   `profile/airootfs/home/reich`, syncs `/etc/os-release`, and downloads pacman
+   sync databases (`core`, `extra`, `athena`) into
+   `profile/airootfs/opt/reichos/pacman-sync`. `mkarchiso` deletes
+   `/var/lib/pacman/sync` from the airootfs at the end of the build, so the
+   `reichos-live-setup.service` oneshot copies the databases into place early
+   in boot; the installer copies them into installed systems as well. This makes
+   the live and installed package tools and the Reich Theme Manager work
+   immediately. Cached databases live in `build/pacman-sync-cache`
+   (`REFRESH_DB=1` refreshes).
 4. Runs `sudo mkarchiso -v -w build/iso-work -o iso profile` with the log at
    `build/logs/mkarchiso.log`.
 5. Writes `iso/reichos-0.1.0-x86_64.iso` and `iso/SHA256SUMS`.
@@ -79,6 +84,7 @@ The vendored theme manager source lives in
 ```sh
 ./scripts/test.sh                       # 36 unit/integration tests
 ./scripts/test-network.sh               # real core/athena repo sync + search/info
+./scripts/test-opencode.sh              # real OpenCode -> MCP tool call -> mcp list connected
 python3 scripts/test-vm.py live         # boot ISO headless, serial checks + screenshot
 python3 scripts/test-vm.py live --install-disk build/test-disk.raw
 python3 scripts/test-vm.py installed --disk build/test-disk.raw

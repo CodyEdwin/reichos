@@ -113,8 +113,10 @@ See [installer.md](installer.md).
 The live overlay (`profile/airootfs`) supplies `/etc/os-release` (ReichOS
 identity), Sweet XFCE configuration in `/etc/skel` and `/home/reich`, live
 sysusers user `reich`, live-only passwordless sudo, LightDM autologin,
-serial-console autologin, the OpenCode autostart hook, and helper scripts
-(`reichos-opencode`, `reichos-theme-default`, `reichos-assistant-autostart`).
+serial-console autologin, the OpenCode autostart hook, the
+`reichos-live-setup.service` oneshot that restores the pre-seeded pacman sync
+databases, and helper scripts (`reichos-opencode`, `reichos-theme-default`,
+`reichos-assistant-autostart`, `reichos-live-setup`).
 
 ### Release artifacts
 

@@ -1,0 +1,15 @@
+#!/bin/sh
+# One-shot live image setup: install the pre-seeded pacman sync databases.
+# mkarchiso removes /var/lib/pacman/sync from the airootfs during build, so the
+# databases travel in /opt/reichos/pacman-sync and are copied into place early
+# in boot. This makes the Reich Theme Manager work out of the box offline.
+set -eu
+mkdir -p /var/lib/pacman/sync
+if [ -d /opt/reichos/pacman-sync ]; then
+    for db in /opt/reichos/pacman-sync/*.db; do
+        [ -f "$db" ] || continue
+        dest="/var/lib/pacman/sync/$(basename "$db")"
+        [ -e "$dest" ] || cp -f "$db" "$dest"
+    done
+fi
+exit 0

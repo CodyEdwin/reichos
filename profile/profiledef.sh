@@ -26,4 +26,5 @@ file_permissions=(
   ["/usr/bin/reichos-opencode"]="0:0:755"
   ["/usr/bin/reichos-theme-default"]="0:0:755"
   ["/usr/bin/reichos-assistant-autostart"]="0:0:755"
+  ["/usr/bin/reichos-live-setup"]="0:0:755"
 )
